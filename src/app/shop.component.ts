@@ -3,6 +3,7 @@ import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ArrowDown, ArrowRight, Check, CheckCircle2, Leaf, LucideAngularModule, Minus, Plus, ShoppingBag, Sprout, Truck } from 'lucide-angular';
 import { ApiService } from './api.service';
+import { config } from './config';
 import { MailService } from './mail.service';
 import { Customer, Product } from './models';
 
@@ -69,9 +70,18 @@ export class ShopComponent implements OnInit {
       this.submitted = false;
       form.resetForm(this.customer);
       try {
-        await this.mail.sendOrder(result.id, customer, result.items, result.totalPaise);
-      } catch (error) {
-        console.error('EmailJS order notification failed', error);
+        if (config.emailNotificationMode === 'backend') {
+          await this.api.sendEmailFallback(result.id);
+        } else {
+          try {
+            await this.mail.sendOrder(result.id, customer, result.items, result.totalPaise);
+          } catch (frontendEmailError) {
+            console.error('Frontend EmailJS notification failed; trying backend fallback.', frontendEmailError);
+            await this.api.sendEmailFallback(result.id);
+          }
+        }
+      } catch (notificationError) {
+        console.error('Order email notification failed.', notificationError);
         this.notificationWarning = 'Your order was saved, but the email notification could not be sent. Please contact the store with your order reference; do not place the order again.';
       }
     } catch (error) {
