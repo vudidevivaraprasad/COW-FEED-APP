@@ -24,7 +24,7 @@ export class ApiService {
     return this.request('/orders', { method: 'POST', body: JSON.stringify({ customer, items }) });
   }
 
-  sendEmailFallback(orderId: string): Promise<{ message: string }> {
+  sendOrderEmail(orderId: string): Promise<{ message: string }> {
     return this.request(`/orders/${encodeURIComponent(orderId)}/email-fallback`, { method: 'POST' });
   }
 
