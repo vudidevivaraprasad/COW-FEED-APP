@@ -1,7 +1,7 @@
 <header class="topbar">
   <div class="shell topbar-inner">
     <a class="brand" href="/" aria-label="Field and Herd home"><span class="brand-mark"><lucide-icon [img]="icons.Sprout" [size]="20" /></span><span>FIELD <span class="brand-amp">&</span> HERD<small>FEED & FARM ESSENTIALS</small></span></a>
-    <a class="header-link" href="#delivery">Place an order <lucide-icon [img]="icons.ArrowRight" [size]="16" /></a>
+    <nav class="header-nav"><a class="header-link" href="#delivery">Place an order <lucide-icon [img]="icons.ArrowRight" [size]="16" /></a><a class="admin-link" href="/admin">Admin</a></nav>
   </div>
 </header>
 
@@ -17,25 +17,28 @@
 
   <section id="products" class="shell products-section">
     <div class="section-heading"><div><span class="eyebrow"><span class="eyebrow-line"></span> THE ESSENTIALS</span><h2>For a healthier herd.</h2><p>Choose your products and the quantities you need.</p></div><span class="section-index">01 / PRODUCTS</span></div>
-    <div class="product-grid">
+    @if (catalogLoading) { <p class="catalog-message">Loading available products...</p> }
+    @else if (catalogError) { <p class="error" role="alert">{{catalogError}}</p> }
+    @else if (!products.length) { <div class="empty-state"><lucide-icon [img]="icons.ShoppingBag" [size]="32" [strokeWidth]="1.3" /><h2>Products coming soon</h2><p>Our product catalog is being prepared. Please check back soon.</p></div> }
+    @else { <div class="product-grid">
       @for (product of products; track product.id; let index = $index) {
         <article class="product-card">
-          <div class="product-art {{product.style}}"><span class="product-number">0{{index + 1}} / 03</span><div class="product-symbol"><lucide-icon [img]="index === 0 ? icons.Sprout : index === 1 ? icons.Leaf : icons.Check" [size]="42" [strokeWidth]="1.2" /></div><span class="art-label">FIELD & HERD<br><strong>{{product.name}}</strong></span></div>
-          <div class="product-details"><span class="product-category">{{product.subtitle}}</span><h3>{{product.name}}</h3><p>{{product.description}}</p><div class="product-bottom"><span class="unit">QUANTITY <small>/ {{product.unit}}</small></span><div class="stepper"><button type="button" (click)="change(product, -1)" [attr.aria-label]="'Remove one ' + product.name" [disabled]="product.quantity <= 0"><lucide-icon [img]="icons.Minus" [size]="15" /></button><input type="number" min="0" max="999" step="1" [(ngModel)]="product.quantity" [attr.aria-label]="product.name + ' quantity'"><button type="button" (click)="change(product, 1)" [attr.aria-label]="'Add one ' + product.name"><lucide-icon [img]="icons.Plus" [size]="15" /></button></div></div></div>
+          <div class="product-art {{product.style}}"><span class="product-number">{{index + 1}} / {{products.length}}</span><div class="product-symbol"><lucide-icon [img]="index % 3 === 0 ? icons.Sprout : index % 3 === 1 ? icons.Leaf : icons.Check" [size]="42" [strokeWidth]="1.2" /></div><span class="art-label">FIELD & HERD<br><strong>{{product.name}}</strong></span></div>
+          <div class="product-details"><span class="product-category">{{product.packageLabel}}</span><h3>{{product.name}}</h3>@if (product.description) { <p>{{product.description}}</p> }<div class="product-price">{{product.pricePaise / 100 | currency:'INR':'symbol':'1.2-2'}} <small>per {{product.packageLabel}}</small></div><div class="product-bottom"><span class="unit">PACKAGE <small>/ {{product.size}} {{product.sizeUnit}}</small></span><div class="stepper"><button type="button" (click)="change(product, -1)" [attr.aria-label]="'Remove one ' + product.name" [disabled]="product.quantity <= 0"><lucide-icon [img]="icons.Minus" [size]="15" /></button><input type="number" min="0" max="999" step="1" [(ngModel)]="product.quantity" [attr.aria-label]="product.name + ' quantity'"><button type="button" (click)="change(product, 1)" [attr.aria-label]="'Add one ' + product.name"><lucide-icon [img]="icons.Plus" [size]="15" /></button></div></div></div>
         </article>
       }
-    </div>
+    </div> }
   </section>
 
   <section id="delivery" class="order-section"><div class="shell order-layout">
     <div class="order-intro"><span class="eyebrow"><span class="eyebrow-line"></span> ALMOST THERE</span><h2>Let's get your<br>order to you.</h2><p>Tell us where to reach you. We'll take it from here.</p><div class="order-note"><lucide-icon [img]="icons.Truck" [size]="21" /><span>FOR YOUR DELIVERY<small>Please provide a reachable mobile number.</small></span></div></div>
-    <div class="order-form-wrap"><div class="form-title"><div><span class="section-index">02 / DELIVERY DETAILS</span><h3>Your details</h3></div><span class="item-count">{{total}} {{total === 1 ? 'ITEM' : 'ITEMS'}} SELECTED</span></div>
+    <div class="order-form-wrap"><div class="form-title"><div><span class="section-index">02 / DELIVERY DETAILS</span><h3>Your details</h3></div><div class="form-totals"><span class="item-count">{{total}} {{total === 1 ? 'ITEM' : 'ITEMS'}} SELECTED</span>@if (total) { <strong>{{totalPricePaise / 100 | currency:'INR':'symbol':'1.2-2'}}</strong> }</div></div>
       @if (orderId) { <div class="success" role="status"><lucide-icon [img]="icons.CheckCircle2" [size]="22" /><div><strong>Order placed successfully.</strong><p>Thank you! Your order reference is {{orderId}}.</p></div></div> }
       @if (notificationWarning) { <p class="error" role="alert">{{notificationWarning}}</p> }
       <form #orderForm="ngForm" (ngSubmit)="submit(orderForm)" novalidate>
         <div class="fields"><label>Full name<input name="name" [(ngModel)]="customer.name" required maxlength="100" placeholder="Enter your name" autocomplete="name"></label><label>Mobile number<input name="mobile" [(ngModel)]="customer.mobile" required pattern="[6-9][0-9]{9}" maxlength="10" inputmode="numeric" placeholder="10-digit mobile number" autocomplete="tel"></label><label>Village<input name="village" [(ngModel)]="customer.village" required maxlength="100" placeholder="Enter your village"></label><label>Mandal<input name="mandal" [(ngModel)]="customer.mandal" required maxlength="100" placeholder="Enter your mandal"></label></div>
         @if (error) { <p class="error" role="alert">{{error}}</p> }
-        <button class="primary-button order-button" type="submit" [disabled]="sending">{{sending ? 'Placing order...' : 'Place your order'}} <lucide-icon [img]="icons.ArrowRight" [size]="18" /></button>
+        <button class="primary-button order-button" type="submit" [disabled]="sending || catalogLoading || !products.length">{{sending ? 'Placing order...' : 'Place your order'}} <lucide-icon [img]="icons.ArrowRight" [size]="18" /></button>
         <p class="form-footnote">Your details will only be used to process your order.</p>
       </form>
     </div>

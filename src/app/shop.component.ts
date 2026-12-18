@@ -1,22 +1,27 @@
-import { ChangeDetectorRef, Component } from '@angular/core';
+import { CurrencyPipe } from '@angular/common';
+import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
 import { ArrowDown, ArrowRight, Check, CheckCircle2, Leaf, LucideAngularModule, Minus, Plus, ShoppingBag, Sprout, Truck } from 'lucide-angular';
 import { ApiService } from './api.service';
 import { MailService } from './mail.service';
-import { Customer } from './models';
+import { Customer, Product } from './models';
+
+interface StoreProduct extends Product {
+  quantity: number;
+  style: string;
+}
 
 @Component({
-  selector: 'app-shop', standalone: true, imports: [FormsModule, LucideAngularModule],
+  selector: 'app-shop', standalone: true, imports: [FormsModule, CurrencyPipe, LucideAngularModule],
   templateUrl: './shop.component.html',
 })
-export class ShopComponent {
+export class ShopComponent implements OnInit {
   readonly icons = { ArrowDown, ArrowRight, Check, CheckCircle2, Leaf, Minus, Plus, ShoppingBag, Sprout, Truck };
-  readonly products = [
-    { id: 'cow-feed', name: 'Cow Feed', subtitle: 'EVERYDAY NUTRITION', description: 'A dependable feed for your cattle.', unit: 'BAGS', quantity: 0, style: 'feed' },
-    { id: 'calcu-liquid', name: 'Calcu Liquid', subtitle: 'DAILY SUPPLEMENT', description: 'Liquid calcium for your herd.', unit: 'BOTTLES', quantity: 0, style: 'calcu' },
-    { id: 'mineral-mixture', name: 'Mineral Mixture', subtitle: 'ESSENTIAL MINERALS', description: 'A little extra support, every day.', unit: 'PACKS', quantity: 0, style: 'mineral' },
-  ];
+  readonly artStyles = ['feed', 'calcu', 'mineral'];
+  products: StoreProduct[] = [];
   customer: Customer = { name: '', mobile: '', village: '', mandal: '' };
+  catalogLoading = true;
+  catalogError = '';
   sending = false;
   submitted = false;
   error = '';
@@ -25,7 +30,24 @@ export class ShopComponent {
 
   constructor(private api: ApiService, private mail: MailService, private changeDetector: ChangeDetectorRef) {}
 
+  async ngOnInit(): Promise<void> {
+    try {
+      const result = await this.api.listProducts();
+      this.products = result.products.map((product, index) => ({
+        ...product,
+        quantity: 0,
+        style: this.artStyles[index % this.artStyles.length],
+      }));
+    } catch (error) {
+      this.catalogError = error instanceof Error ? error.message : 'Could not load products.';
+    } finally {
+      this.catalogLoading = false;
+      this.changeDetector.markForCheck();
+    }
+  }
+
   get total(): number { return this.products.reduce((sum, product) => sum + (Number.isInteger(product.quantity) && product.quantity > 0 ? product.quantity : 0), 0); }
+  get totalPricePaise(): number { return this.products.reduce((sum, product) => sum + product.pricePaise * (Number.isInteger(product.quantity) && product.quantity > 0 ? product.quantity : 0), 0); }
   change(product: typeof this.products[number], delta: number): void { product.quantity = Math.max(0, Math.min(999, (Number(product.quantity) || 0) + delta)); }
 
   async submit(form: NgForm): Promise<void> {

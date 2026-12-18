@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { config } from './config';
-import { Customer, OrderPage } from './models';
+import { Customer, OrderPage, Product, ProductInput } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -22,6 +22,30 @@ export class ApiService {
 
   placeOrder(customer: Customer, items: { productId: string; quantity: number }[]): Promise<{ id: string }> {
     return this.request('/orders', { method: 'POST', body: JSON.stringify({ customer, items }) });
+  }
+
+  listProducts(): Promise<{ products: Product[] }> {
+    return this.request('/products');
+  }
+
+  listAdminProducts(token: string): Promise<{ products: Product[] }> {
+    return this.request('/admin/products', { headers: { Authorization: `Bearer ${token}` } });
+  }
+
+  createProduct(product: ProductInput, token: string): Promise<{ product: Product }> {
+    return this.request('/admin/products', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(product),
+    });
+  }
+
+  updateProduct(id: string, product: ProductInput, token: string): Promise<{ product: Product }> {
+    return this.request(`/admin/products/${encodeURIComponent(id)}`, {
+      method: 'PATCH',
+      headers: { Authorization: `Bearer ${token}` },
+      body: JSON.stringify(product),
+    });
   }
 
   listOrders(status: string, token: string, cursor?: string): Promise<OrderPage> {
