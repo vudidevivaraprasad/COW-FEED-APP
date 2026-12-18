@@ -4,7 +4,7 @@ export const config = {
   userPoolClientId: '6h92lvrqtu0n1fm0vc3d52ufi4',
   emailjs: {
     serviceId: 'service_pj92c1l',
-    templateId: 'YOUR_EMAILJS_ORDER_TEMPLATE_ID',
-    publicKey: 'LfUXpNLPEvsm_S2Mg',
+    templateId: 'template_lz6lbca',
+    publicKey: 'c7i_vh33AnIwNKmz6',
   },
 };
