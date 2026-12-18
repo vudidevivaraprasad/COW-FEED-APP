@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { config } from './config';
-import { Customer, OrderPage, Product, ProductInput } from './models';
+import { Customer, OrderItem, OrderPage, Product, ProductInput } from './models';
 
 @Injectable({ providedIn: 'root' })
 export class ApiService {
@@ -20,7 +20,7 @@ export class ApiService {
     return body as T;
   }
 
-  placeOrder(customer: Customer, items: { productId: string; quantity: number }[]): Promise<{ id: string }> {
+  placeOrder(customer: Customer, items: { productId: string; quantity: number }[]): Promise<{ id: string; items: OrderItem[]; totalPaise: number }> {
     return this.request('/orders', { method: 'POST', body: JSON.stringify({ customer, items }) });
   }
 

@@ -61,16 +61,17 @@ export class ShopComponent implements OnInit {
     this.sending = true;
     try {
       const customer = { ...this.customer };
-      const items = this.products.filter((product) => product.quantity > 0).map((product) => ({ productId: product.id, name: product.name, quantity: product.quantity }));
-      const result = await this.api.placeOrder(customer, items.map(({ productId, quantity }) => ({ productId, quantity })));
+      const items = this.products.filter((product) => product.quantity > 0).map((product) => ({ productId: product.id, quantity: product.quantity }));
+      const result = await this.api.placeOrder(customer, items);
       this.orderId = result.id;
       this.products.forEach((product) => product.quantity = 0);
       this.customer = { name: '', mobile: '', village: '', mandal: '' };
       this.submitted = false;
       form.resetForm(this.customer);
       try {
-        await this.mail.sendOrder(result.id, customer, items);
-      } catch {
+        await this.mail.sendOrder(result.id, customer, result.items, result.totalPaise);
+      } catch (error) {
+        console.error('EmailJS order notification failed', error);
         this.notificationWarning = 'Your order was saved, but the email notification could not be sent. Please contact the store with your order reference; do not place the order again.';
       }
     } catch (error) {
