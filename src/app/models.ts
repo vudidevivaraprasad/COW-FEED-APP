@@ -1,5 +1,7 @@
 export interface Customer { name: string; mobile: string; village: string; mandal: string; }
 export type ProductStatus = 'active' | 'inactive';
+export interface ProductImage { id: string; url: string; }
+export interface ProductImageInput { id?: string; data?: string; contentType?: string; }
 export interface Product {
   id: string;
   name: string;
@@ -8,6 +10,8 @@ export interface Product {
   size: number;
   sizeUnit: string;
   pricePaise: number;
+  stock: number;
+  images: ProductImage[];
   status: ProductStatus;
   createdAt?: string;
   updatedAt?: string;
@@ -19,6 +23,8 @@ export interface ProductInput {
   size: number;
   sizeUnit: string;
   price: number;
+  stock: number;
+  images: ProductImageInput[];
   status: ProductStatus;
 }
 export interface OrderItem {

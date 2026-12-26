@@ -8,11 +8,12 @@ import { Customer, Product } from './models';
 interface StoreProduct extends Product {
   quantity: number;
   style: string;
+  imageIndex: number;
 }
 
 @Component({
   selector: 'app-shop', standalone: true, imports: [FormsModule, CurrencyPipe, LucideAngularModule],
-  templateUrl: './shop.component.html',
+  templateUrl: './shop.component.html', styleUrl: './shop.component.css',
 })
 export class ShopComponent implements OnInit {
   readonly icons = { ArrowDown, ArrowRight, Check, CheckCircle2, Leaf, Minus, Plus, ShoppingBag, Sprout, Truck };
@@ -34,8 +35,11 @@ export class ShopComponent implements OnInit {
       const result = await this.api.listProducts();
       this.products = result.products.map((product, index) => ({
         ...product,
+        stock: product.stock ?? 0,
+        images: product.images ?? [],
         quantity: 0,
         style: this.artStyles[index % this.artStyles.length],
+        imageIndex: 0,
       }));
     } catch (error) {
       this.catalogError = error instanceof Error ? error.message : 'Could not load products.';
@@ -47,14 +51,17 @@ export class ShopComponent implements OnInit {
 
   get total(): number { return this.products.reduce((sum, product) => sum + (Number.isInteger(product.quantity) && product.quantity > 0 ? product.quantity : 0), 0); }
   get totalPricePaise(): number { return this.products.reduce((sum, product) => sum + product.pricePaise * (Number.isInteger(product.quantity) && product.quantity > 0 ? product.quantity : 0), 0); }
-  change(product: typeof this.products[number], delta: number): void { product.quantity = Math.max(0, Math.min(999, (Number(product.quantity) || 0) + delta)); }
+  change(product: typeof this.products[number], delta: number): void { product.quantity = Math.max(0, Math.min(999, product.stock, (Number(product.quantity) || 0) + delta)); }
+  moveProductImage(product: StoreProduct, delta: number): void {
+    if (product.images.length > 1) product.imageIndex = (product.imageIndex + delta + product.images.length) % product.images.length;
+  }
 
   async submit(form: NgForm): Promise<void> {
     this.submitted = true;
     this.error = '';
     this.notificationWarning = '';
-    if (form.invalid || !this.total || this.products.some((product) => !Number.isInteger(product.quantity) || product.quantity < 0 || product.quantity > 999)) {
-      this.error = 'Please select at least one product and complete all delivery details.';
+    if (form.invalid || !this.total || this.products.some((product) => !Number.isInteger(product.quantity) || product.quantity < 0 || product.quantity > 999 || product.quantity > product.stock)) {
+      this.error = 'Please select an available quantity and complete all delivery details.';
       return;
     }
     this.sending = true;

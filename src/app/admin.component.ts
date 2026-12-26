@@ -1,15 +1,15 @@
 import { CurrencyPipe, DatePipe } from '@angular/common';
 import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import { FormsModule, NgForm } from '@angular/forms';
-import { ArrowRight, Check, CircleCheck, ClipboardList, LogOut, Package, Pencil, Plus, RefreshCw, Sprout } from 'lucide-angular';
+import { ArrowRight, Check, CircleCheck, ClipboardList, LogOut, Package, Pencil, Plus, RefreshCw, Sprout, X } from 'lucide-angular';
 import { LucideAngularModule } from 'lucide-angular';
 import { ApiService } from './api.service';
 import { AuthService } from './auth.service';
-import { Order, Product, ProductInput, ProductStatus } from './models';
+import { Order, Product, ProductImageInput, ProductInput, ProductStatus } from './models';
 
-@Component({ selector: 'app-admin', standalone: true, imports: [FormsModule, CurrencyPipe, DatePipe, LucideAngularModule], templateUrl: './admin.component.html' })
+@Component({ selector: 'app-admin', standalone: true, imports: [FormsModule, CurrencyPipe, DatePipe, LucideAngularModule], templateUrl: './admin.component.html', styleUrl: './admin.component.css' })
 export class AdminComponent implements OnInit {
-  readonly icons = { ArrowRight, Check, CircleCheck, ClipboardList, LogOut, Package, Pencil, Plus, RefreshCw, Sprout };
+  readonly icons = { ArrowRight, Check, CircleCheck, ClipboardList, LogOut, Package, Pencil, Plus, RefreshCw, Sprout, X };
   email = '';
   password = '';
   newPassword = '';
@@ -79,7 +79,7 @@ export class AdminComponent implements OnInit {
       const token = await this.auth.token();
       if (!token) { this.signOut(); throw new Error('Your session has expired. Please sign in again.'); }
       const result = await this.api.listAdminProducts(token);
-      this.products = result.products;
+      this.products = result.products.map((product) => ({ ...product, stock: product.stock ?? 0, images: product.images ?? [] }));
     } catch (error) { this.productError = error instanceof Error ? error.message : 'Could not load products.'; }
     finally { this.productLoading = false; this.changeDetector.markForCheck(); }
   }
@@ -127,7 +127,7 @@ export class AdminComponent implements OnInit {
   }
 
   private emptyProductDraft(): ProductInput {
-    return { name: '', description: '', packageLabel: '', size: 1, sizeUnit: '', price: 0, status: 'active' };
+    return { name: '', description: '', packageLabel: '', size: 1, sizeUnit: '', price: 0, stock: 0, images: [], status: 'active' };
   }
 
   private productInput(product: Product, status: ProductStatus = product.status): ProductInput {
@@ -138,7 +138,68 @@ export class AdminComponent implements OnInit {
       size: product.size,
       sizeUnit: product.sizeUnit,
       price: product.pricePaise / 100,
+      stock: product.stock ?? 0,
+      images: (product.images || []).map((image): ProductImageInput => ({ id: image.id })),
       status,
     };
+  }
+
+  async addProductImages(event: Event): Promise<void> {
+    const input = event.target as HTMLInputElement;
+    const files = Array.from(input.files || []);
+    input.value = '';
+    this.productError = '';
+    const availableSlots = 2 - this.productDraft.images.length;
+    if (files.length > availableSlots) {
+      this.productError = 'A product can have up to two images.';
+      return;
+    }
+    try {
+      const newImages = await Promise.all(files.map((file) => this.prepareProductImage(file)));
+      this.productDraft = { ...this.productDraft, images: [...this.productDraft.images, ...newImages] };
+    } catch (error) {
+      this.productError = error instanceof Error ? error.message : 'Could not read the selected image.';
+    }
+  }
+
+  removeProductImage(index: number): void {
+    this.productDraft = { ...this.productDraft, images: this.productDraft.images.filter((_, itemIndex) => itemIndex !== index) };
+  }
+
+  productImagePreview(image: ProductImageInput): string {
+    if (image.id) return this.products.find((product) => product.images?.some((existing) => existing.id === image.id))?.images.find((existing) => existing.id === image.id)?.url || '';
+    return image.contentType && image.data ? `data:${image.contentType};base64,${image.data}` : '';
+  }
+
+  private async prepareProductImage(file: File): Promise<ProductImageInput> {
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type)) {
+      throw new Error('Choose a JPEG, PNG, or WebP image.');
+    }
+    const objectUrl = URL.createObjectURL(file);
+    try {
+      const image = new Image();
+      image.src = objectUrl;
+      await image.decode();
+      const scale = Math.min(1, 1200 / Math.max(image.naturalWidth, image.naturalHeight));
+      const canvas = document.createElement('canvas');
+      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
+      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const context = canvas.getContext('2d');
+      if (!context) throw new Error('Could not process the selected image.');
+      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      const blob = await new Promise<Blob>((resolve, reject) => {
+        canvas.toBlob((result) => result ? resolve(result) : reject(new Error('Could not process the selected image.')), 'image/jpeg', 0.8);
+      });
+      if (blob.size > 2 * 1024 * 1024) throw new Error('Each product image must be no larger than 2 MB after compression.');
+      const dataUrl = await new Promise<string>((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => typeof reader.result === 'string' ? resolve(reader.result) : reject(new Error('Could not read the selected image.'));
+        reader.onerror = () => reject(new Error('Could not read the selected image.'));
+        reader.readAsDataURL(blob);
+      });
+      return { data: dataUrl.split(',', 2)[1], contentType: 'image/jpeg' };
+    } finally {
+      URL.revokeObjectURL(objectUrl);
+    }
   }
 }
